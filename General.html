@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Heart Animation</title>
+  <!-- Cursive/handwriting font for the glowing name reveal -->
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #000000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="heartCanvas"></canvas>
+
+  <script>
+    // Change this variable to any name you want
+    const RECIPIENT_NAME = "NAME";
+
+    const canvas = document.getElementById("heartCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    // Exact heart parametric formula
+    function getHeartPoint(t, scale) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y =
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t);
+
+      return {
+        x: x * scale,
+        y: -y * scale
+      };
+    }
+
+    // Build all text positions across the concentric heart layers (scales 11 to 16)
+    const points = [];
+    const totalSteps = 120;
+
+    for (let scale = 11; scale < 17; scale++) {
+      for (let i = 0; i < totalSteps; i++) {
+        const t = (i * Math.PI * 2) / totalSteps;
+        points.push({ t, scale });
+      }
+    }
+
+    const totalPoints = points.length; // 720 total "I love you" points
+    const lastFiftyThreshold = totalPoints - 50;
+
+    let currentIndex = 0;
+    let frameAccumulator = 0;
+    const pointsPerFrame = 0.5; // Keeps your exact slow drawing speed
+
+    // Floating romantic messages state
+    const floatingWords = [];
+    const phrases = [
+      "my love",
+      "my sweetheart",
+      "my lifeline",
+      "my heartbeat",
+      "my soulmate",
+      "my darling",
+      "my everything",
+      "my angel",
+      "forever mine",
+      "my sunshine",
+      "my world"
+    ];
+    const colors = [
+      "#ff4d6d", "#ff758f", "#ffd166", "#06d6a0",
+      "#4cc9f0", "#c77dff", "#ff9ebb", "#ffffff", "#ffb703"
+    ];
+
+    // Handwriting pencil state for the name
+    let nameProgress = 0; // Goes from 0 to 1
+    let nameStarted = false;
+
+    // Pick a random coordinate strictly inside the inner heart (scale 0 to 6)
+    function getRandomPointInsideHeart() {
+      const t = Math.random() * Math.PI * 2;
+      const rScale = Math.sqrt(Math.random()) * 6;
+      return getHeartPoint(t, rScale);
+    }
+
+    function drawNamePencilEffect(centerX, centerY, baseUnit, progress) {
+      ctx.save();
+      const fontSize = Math.max(36, Math.round(74 * baseUnit));
+      ctx.font = `${fontSize}px 'Great Vibes', cursive`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const text = RECIPIENT_NAME;
+      const textMetrics = ctx.measureText(text);
+      const textWidth = textMetrics.width + 60;
+      const startX = centerX - textWidth / 2;
+      const revealWidth = textWidth * progress;
+
+      // Clip left-to-right to simulate continuous pencil/pen handwriting
+      ctx.beginPath();
+      ctx.rect(startX, centerY - fontSize, revealWidth, fontSize * 2);
+      ctx.clip();
+
+      // Multi-layered romantic glowing ink effect
+      ctx.shadowColor = "#ff2a85";
+      ctx.shadowBlur = 25;
+      ctx.fillStyle = "#fff0f5";
+      ctx.fillText(text, centerX, centerY + 6 * baseUnit);
+
+      // Second inner bright glow pass
+      ctx.shadowColor = "#ffb6c1";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(text, centerX, centerY + 6 * baseUnit);
+
+      // Subtle glowing pencil tip spark while actively writing
+      if (progress < 1) {
+        const tipX = startX + revealWidth;
+        const tipY = centerY + Math.sin(progress * 35) * (6 * baseUnit);
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 2.5 * baseUnit, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "#ff69b4";
+        ctx.shadowBlur = 15;
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawStep() {
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const baseUnit = Math.min(canvas.width, canvas.height) / 600;
+
+      // Clear canvas each frame so disappearing words and glowing text render cleanly
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Advance "I love you" counter at your desired speed (0.5 per frame)
+      if (currentIndex < totalPoints) {
+        frameAccumulator += pointsPerFrame;
+        while (frameAccumulator >= 1 && currentIndex < totalPoints) {
+          currentIndex++;
+          frameAccumulator -= 1;
+
+          // Before the last 50 "I love you", spawn 1 random romantic phrase per "I love you"
+          if (currentIndex <= lastFiftyThreshold) {
+            const pos = getRandomPointInsideHeart();
+            floatingWords.push({
+              text: phrases[Math.floor(Math.random() * phrases.length)],
+              color: colors[Math.floor(Math.random() * colors.length)],
+              x: pos.x,
+              y: pos.y,
+              bornAt: currentIndex
+            });
+          } else {
+            // Last 50 reached: clear everything inside the heart and start writing the name
+            floatingWords.length = 0;
+            nameStarted = true;
+          }
+        }
+      }
+
+      // 1. Draw all "I love you" heart layers built so far
+      ctx.fillStyle = "#ffb6c1";
+      ctx.font = `bold ${Math.max(6, Math.round(7 * baseUnit))}px Arial, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < currentIndex; i++) {
+        const { t, scale } = points[i];
+        const pos = getHeartPoint(t, scale * baseUnit);
+        ctx.fillText("I love you", centerX + pos.x, centerY + pos.y);
+      }
+
+      // 2. Draw active romantic phrases (only before the last 50)
+      if (currentIndex <= lastFiftyThreshold) {
+        ctx.font = `bold ${Math.max(9, Math.round(12 * baseUnit))}px Arial, sans-serif`;
+
+        for (let i = floatingWords.length - 1; i >= 0; i--) {
+          const item = floatingWords[i];
+          const age = currentIndex - item.bornAt;
+
+          if (age >= 20) {
+            floatingWords.splice(i, 1);
+            continue;
+          }
+
+          // Smooth fade-out in the last 10 steps before disappearing
+          const alpha = age > 10 ? (20 - age) / 10 : 1;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.fillStyle = item.color;
+          ctx.fillText(
+            item.text,
+            centerX + item.x * baseUnit,
+            centerY + item.y * baseUnit
+          );
+          ctx.restore();
+        }
+      }
+
+      // 3. Draw glowing pencil-written name once inside of heart clears
+      if (nameStarted) {
+        if (nameProgress < 1) {
+          nameProgress = Math.min(1, nameProgress + 0.008); // Smooth handwriting speed
+        }
+        drawNamePencilEffect(centerX, centerY, baseUnit, nameProgress);
+      }
+
+      // Keep running until both the heart AND the name handwriting finish
+      if (currentIndex < totalPoints || nameProgress < 1) {
+        requestAnimationFrame(drawStep);
+      }
+    }
+
+    // Wait for the cursive font to load before starting so the name renders in full calligraphy
+    document.fonts.ready.then(() => {
+      drawStep();
+    });
+  </script>
+</body>
+</html>
